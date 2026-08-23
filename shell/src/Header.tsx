@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { Badge, Button, Popover } from '@heroui/react'
 import { ShoppingCart } from 'lucide-react'
@@ -14,7 +14,19 @@ export default function Header() {
   const totalCount = useCartStore((state) => state.totalCount())
   const totalPrice = useCartStore((state) => state.totalPrice())
   const [isOpen, setIsOpen] = useState(false)
+  const [bump, setBump] = useState(false)
   const navigate = useNavigate()
+  const prevCountRef = useRef(totalCount)
+
+  useEffect(() => {
+    if (totalCount > prevCountRef.current) {
+      setBump(true)
+      const timeout = setTimeout(() => setBump(false), 400)
+      prevCountRef.current = totalCount
+      return () => clearTimeout(timeout)
+    }
+    prevCountRef.current = totalCount
+  }, [totalCount])
 
   return (
     <header className="flex items-center justify-between border-b border-foreground/10 px-6 py-4">
@@ -32,8 +44,13 @@ export default function Header() {
 
         <Popover isOpen={isOpen} onOpenChange={setIsOpen}>
           <Popover.Trigger>
-            <Badge.Anchor>
-              <Button isIconOnly aria-label="Open cart" variant="secondary">
+            <Badge.Anchor className={bump ? 'animate-cart-bump' : ''}>
+              <Button
+                isIconOnly
+                aria-label="Open cart"
+                variant="secondary"
+                className={bump ? 'ring-2 ring-success' : ''}
+              >
                 <ShoppingCart className="size-5" />
               </Button>
               {totalCount > 0 && (

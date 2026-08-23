@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Card, Spinner } from '@heroui/react'
-import { ShoppingCart } from 'lucide-react'
+import { Check, ShoppingCart } from 'lucide-react'
 import { useCartStore } from 'sharedState/store'
 import type { Product } from 'sharedState/types'
 import './index.css'
@@ -9,7 +9,9 @@ export default function ProductsApp() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [justAddedId, setJustAddedId] = useState<string | null>(null)
   const addItem = useCartStore((state) => state.addItem)
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
     fetch('http://localhost:4004/api/products')
@@ -21,6 +23,15 @@ export default function ProductsApp() {
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load products.'))
       .finally(() => setLoading(false))
   }, [])
+
+  useEffect(() => () => clearTimeout(timeoutRef.current), [])
+
+  function handleAddToCart(product: Product) {
+    addItem(product)
+    setJustAddedId(product.id)
+    clearTimeout(timeoutRef.current)
+    timeoutRef.current = setTimeout(() => setJustAddedId(null), 1200)
+  }
 
   if (loading) {
     return (
@@ -42,21 +53,38 @@ export default function ProductsApp() {
         </Alert>
       )}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
-        {products.map((product) => (
-          <Card key={product.id} className="flex flex-col items-center gap-2 p-4 text-center">
-            <span className="text-4xl">{product.emoji}</span>
-            <Card.Header className="items-center text-center">
-              <Card.Title>{product.name}</Card.Title>
-              <Card.Description>${product.price.toFixed(2)}</Card.Description>
-            </Card.Header>
-            <Card.Footer className="justify-center">
-              <Button size="sm" onPress={() => addItem(product)}>
-                <ShoppingCart className="size-4" />
-                Add to cart
-              </Button>
-            </Card.Footer>
-          </Card>
-        ))}
+        {products.map((product) => {
+          const justAdded = justAddedId === product.id
+          return (
+            <Card key={product.id} className="flex flex-col items-center gap-2 p-4 text-center">
+              <span className="text-4xl">{product.emoji}</span>
+              <Card.Header className="items-center text-center">
+                <Card.Title>{product.name}</Card.Title>
+                <p className="text-lg font-bold text-foreground">${product.price.toFixed(2)}</p>
+              </Card.Header>
+              <Card.Footer className="justify-center">
+                <Button
+                  size="sm"
+                  className="w-36 transition-colors"
+                  variant={justAdded ? 'secondary' : 'primary'}
+                  onPress={() => handleAddToCart(product)}
+                >
+                  {justAdded ? (
+                    <>
+                      <Check className="size-4 text-success" />
+                      Added
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart className="size-4" />
+                      Add to cart
+                    </>
+                  )}
+                </Button>
+              </Card.Footer>
+            </Card>
+          )
+        })}
       </div>
     </div>
   )
