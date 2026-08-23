@@ -1,0 +1,12 @@
+{
+  "name": "react-module-federation-demo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Example: microfrontends with Vite Module Federation, shared state, and mocked APIs.",
+  "scripts": {
+    "dev": "concurrently -n shared-state,products,cart,shell -c blue,green,yellow,magenta \"pnpm --dir shared-state dev\" \"pnpm --dir products dev\" \"pnpm --dir cart dev\" \"pnpm --dir shell dev\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0"
+  }
+}
