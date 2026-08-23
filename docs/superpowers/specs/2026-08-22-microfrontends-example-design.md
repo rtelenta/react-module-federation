@@ -112,16 +112,35 @@ than duplicating a row.
   self-starts its own MSW worker on first use via an
   `ensureMockingStarted()` helper in `mocks/browser.ts`, gated by
   `import.meta.env.DEV`.
-- **Cross-origin scoping:** because a remote's code can execute on a
-  page served from a different origin (e.g. `ProductsApp` code running
-  on `localhost:5000` when mounted in the shell), both the fetch calls
-  and the MSW service-worker registration use **absolute URLs back to
-  the owning app's own origin** (`http://localhost:5001/api/products`,
-  `http://localhost:5001/mockServiceWorker.js`, etc.) rather than
-  relative paths — each mocked "backend" is pinned to the app that
-  owns it, matching how it would work with a real backend per service.
-- Standard MSW browser `mockServiceWorker.js` is generated per app via
-  `pnpm dlx msw init public --save`.
+- **Cross-origin scoping — corrected after real-browser testing
+  (Task 6):** the fetch calls use **absolute URLs back to the owning
+  app's own origin** (`http://localhost:5001/api/products`, etc.) —
+  each mocked "backend" is addressed by the app that owns it, matching
+  how it would work with a real backend per service. The **service
+  worker registration does not and cannot follow the same rule**:
+  browsers enforce that `ServiceWorkerContainer.register()`'s
+  scriptURL must be same-origin with the document calling it, with no
+  CORS opt-out, so a worker pinned to `http://localhost:5001/mockServiceWorker.js`
+  fails outright when that code executes inside the shell's document
+  (origin `localhost:5000`). Each app's `mocks/browser.ts` therefore
+  registers its worker with MSW's **default relative scriptURL**
+  (resolved against whichever document is currently hosting the code —
+  its own origin when run standalone, the shell's origin when
+  embedded). This still works for interception: a service worker's
+  fetch-event handler intercepts every outgoing request from pages it
+  controls regardless of the request's *target* origin, so the
+  already-absolute `http://localhost:500N/api/...` fetch calls are
+  still caught and mocked correctly once the worker is registered.
+  The consequence: **every origin that may host a page composing
+  MSW-backed remotes needs its own copy of the generic
+  `mockServiceWorker.js` runtime shim** — so `shell/public/` carries
+  one too, alongside `products/public/` and `cart/public/`. This file
+  is handler-agnostic boilerplate (identical bytes regardless of which
+  app generated it), not a leak of products/cart's mock internals into
+  shell.
+- Standard MSW browser `mockServiceWorker.js` is generated via
+  `pnpm dlx msw init public --save` in `products`, `cart`, **and
+  `shell`**.
 
 ## Folder structure
 
