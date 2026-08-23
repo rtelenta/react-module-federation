@@ -58,12 +58,23 @@ federation boundary.
 
 ## How the mocked APIs work
 
-Each of `products` and `cart` owns its own MSW handlers and its own
-`mockServiceWorker.js`, pinned to its own origin (`localhost:5001` /
-`localhost:5002`) — even when their component is running embedded
-inside the shell page (`localhost:5000`). This mirrors how each
-microfrontend would call its own real backend in production; only the
-network layer is faked.
+Each of `products` and `cart` owns its own MSW handlers, and each
+handler matches requests by an absolute fetch-target URL
+(`http://localhost:5001/api/products`, `http://localhost:5002/api/checkout`).
+That absolute targeting is what mirrors how each microfrontend would
+call its own real backend in production; only the network layer is
+faked.
+
+The MSW *worker script* itself, however, always registers relative to
+whichever document is currently hosting the code — browsers reject a
+service-worker registration whose script URL origin differs from the
+registering document's origin. When `products`/`cart` run standalone
+that's their own origin (`localhost:5001` / `localhost:5002`), but
+when they run embedded as federated remotes inside the shell, the
+document is `localhost:5000`. So every origin that may host a page
+composing MSW-backed remotes needs its own copy of the generic,
+handler-agnostic `mockServiceWorker.js` — which is why `shell/public/`
+carries one too, alongside `products/public/` and `cart/public/`.
 
 ## What's deliberately out of scope
 
