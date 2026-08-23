@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "description": "Example: microfrontends with Vite Module Federation, shared state, and mocked APIs.",
   "scripts": {
+    "install:all": "for d in shared-state products cart shell; do (cd \"$d\" && pnpm install); done",
     "dev": "concurrently -n shared-state,products,cart,shell -c blue,green,yellow,magenta \"pnpm --dir shared-state dev\" \"pnpm --dir products dev\" \"pnpm --dir cart dev\" \"pnpm --dir shell dev\""
   },
   "devDependencies": {

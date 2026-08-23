@@ -25,17 +25,12 @@ a local convenience to start all four dev servers together.
 ## Running it
 
 Each app needs its own dependencies installed once (this is not a
-workspace, so no root-level install hoists them):
+workspace, so no root-level install hoists them). From the repo root:
 
 ```bash
-for d in shared-state products cart shell; do (cd "$d" && pnpm install); done
-```
-
-Then, from the repo root:
-
-```bash
-pnpm install   # root-level, only installs `concurrently`
-pnpm dev       # starts all four apps together via concurrently
+pnpm install       # root-level, only installs `concurrently`
+pnpm install:all   # installs each app's own dependencies independently
+pnpm dev           # starts all four apps together via concurrently
 ```
 
 Then open http://localhost:5000.
