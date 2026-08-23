@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useCartStore } from 'sharedState/store'
-import { ensureMockingStarted } from './mocks/browser'
 import './CartApp.css'
 
 export default function CartApp() {
@@ -13,15 +12,10 @@ export default function CartApp() {
   const [confirmation, setConfirmation] = useState<string | null>(null)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
 
-  useEffect(() => {
-    ensureMockingStarted()
-  }, [])
-
   async function handleCheckout() {
     setCheckingOut(true)
     setCheckoutError(null)
     try {
-      await ensureMockingStarted()
       const res = await fetch('http://localhost:5002/api/checkout', { method: 'POST' })
       if (!res.ok) {
         throw new Error(`Checkout failed with status ${res.status}`)
