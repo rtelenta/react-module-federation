@@ -10,16 +10,6 @@ declare module 'cart/CartApp' {
   export default CartApp
 }
 
-declare module 'products/mockHandlers' {
-  import type { HttpHandler } from 'msw'
-  export const handlers: HttpHandler[]
-}
-
-declare module 'cart/mockHandlers' {
-  import type { HttpHandler } from 'msw'
-  export const handlers: HttpHandler[]
-}
-
 declare module 'sharedState/types' {
   export type Product = {
     id: string

@@ -10,7 +10,6 @@ export default defineConfig({
       filename: 'remoteEntry.js',
       exposes: {
         './CartApp': './src/CartApp.tsx',
-        './mockHandlers': './src/mocks/handlers.ts',
       },
       remotes: {
         sharedState: {

@@ -7,7 +7,11 @@ Date: 2026-08-22
 A learning/reference example demonstrating how microfrontends work with
 Vite Module Federation: independent apps, each deployable on its own,
 composed at runtime by a shell, sharing state across app boundaries.
-Frontend-only, mocked APIs, no backend, no SSR/SSG.
+No SSR/SSG. A small standalone `api` app provides real HTTP endpoints
+(not mocked) backing `products`/`cart` — a minimal Express server, not
+a production-grade backend, added in a later refactor that replaced
+the original MSW-mocked-network approach (see "Post-launch refactor:
+MSW → real api app" below).
 
 Explicitly **not** a monorepo: each app is a standalone project with its
 own `package.json`, dependencies, and dev server, to mirror how this
@@ -37,9 +41,10 @@ servers together — it does not hoist or share dependencies.
 
 | App | Port | Role | Exposes | Consumes (remotes) |
 |---|---|---|---|---|
+| `api` | 5004 | Standalone HTTP server (not federated) | `GET /api/products`, `POST /api/checkout` | — |
 | `shared-state` | 5003 | Remote | `./store`, `./types` | — |
-| `products` | 5001 | Remote | `./ProductsApp` | `sharedState` |
-| `cart` | 5002 | Remote | `./CartApp` | `sharedState` |
+| `products` | 5001 | Remote | `./ProductsApp` | `sharedState`; calls `api` over HTTP |
+| `cart` | 5002 | Remote | `./CartApp` | `sharedState`; calls `api` over HTTP |
 | `shell` | 5000 | Host | — | `products`, `cart`, `sharedState` |
 
 Import graph is acyclic: `shell → {products, cart, sharedState}`,
@@ -64,13 +69,14 @@ Import graph is acyclic: `shell → {products, cart, sharedState}`,
   events or polling.
 - Routing: `react-router` lives only in `shell`. `products` mounts at
   `/`, `cart` mounts at `/cart`.
-- Mocked APIs: MSW (Mock Service Worker). Each app's fetch calls still
-  target its own owning origin, matching how it would talk to its own
-  backend in a real deployment, but the *worker instance* is singular
-  per document: standalone each app starts its own, while composed
-  under the shell `shell/src/mocks/bootstrap.ts` is the single place
-  that aggregates every remote's handlers into one `setupWorker()`
-  call (see "Mocked APIs (MSW)" below for why).
+- API: a standalone Express server (`api`, port 5004, TypeScript, own
+  `package.json`/dev server via `tsx watch`) providing real HTTP
+  endpoints — `GET /api/products`, `POST /api/checkout` — with CORS
+  enabled for every other app's origin. `products` and `cart` call it
+  directly with absolute URLs, standalone or composed alike, since
+  it's one shared origin rather than one-per-app. (This replaced an
+  earlier MSW-based mocked-network design — see "Post-launch refactor:
+  MSW → real api app" below.)
 - Dev orchestration: a root `package.json` (not a workspace) with a
   `pnpm dev` script using `concurrently` to start all 4 apps' dev
   servers together. Root `package.json` has no `dependencies` shared
@@ -99,61 +105,45 @@ export const useCartStore: /* zustand store */
 `addItem` increments `qty` if the product is already in the cart rather
 than duplicating a row.
 
-## Mocked APIs (MSW)
+## The `api` app
 
-- `products/src/mocks/handlers.ts`: `GET /api/products` → returns a
-  hardcoded array of 6 `Product` records (id, name, price, emoji as a
-  stand-in for an image).
-- `cart/src/mocks/handlers.ts`: `POST /api/checkout` → simulated
-  ~500ms delay, returns `{ orderId: string, status: 'confirmed' }`.
-  On success the Cart app calls `useCartStore.getState().clear()`.
-- **Worker startup is consolidated in the shell, not per-app, when
-  composed.** When `products`/`cart` run standalone, their own
-  `main.tsx` calls an `ensureMockingStarted()` helper (in
-  `mocks/browser.ts`) that starts a single-instance MSW worker built
-  from that app's own handlers, gated by `import.meta.env.DEV`. But
-  when the shell mounts `ProductsApp`/`CartApp` as federated remotes,
-  only the *shell's* `main.tsx` runs — a worker bootstrapped in
-  `products/main.tsx` never starts, and `products`/`cart` don't try:
-  in the composed case they start no worker at all, and only expose
-  their raw `handlers` array via federation (`./mockHandlers`).
-  `shell/src/mocks/bootstrap.ts` is the single place that imports
-  every remote's handlers, registers them all on one `setupWorker()`
-  call, and is awaited in `shell/src/main.tsx` before `<App/>` renders.
-  This consolidation exists because multiple independent MSW worker
-  instances registered in the same document race each other per
-  request — a non-matching instance's fast passthrough can beat the
-  matching instance's async mocked response — so one worker per
-  document was required for correctness, not just tidiness.
-- **Cross-origin scoping — corrected after real-browser testing
-  (Task 6):** the fetch calls use **absolute URLs back to the owning
-  app's own origin** (`http://localhost:5001/api/products`, etc.) —
-  each mocked "backend" is addressed by the app that owns it, matching
-  how it would work with a real backend per service. The **service
-  worker registration does not and cannot follow the same rule**:
-  browsers enforce that `ServiceWorkerContainer.register()`'s
-  scriptURL must be same-origin with the document calling it, with no
-  CORS opt-out, so a worker pinned to `http://localhost:5001/mockServiceWorker.js`
-  fails outright when that code executes inside the shell's document
-  (origin `localhost:5000`). Each app's `mocks/browser.ts` therefore
-  registers its worker with MSW's **default relative scriptURL**
-  (resolved against whichever document is currently hosting the code —
-  its own origin when run standalone, the shell's origin when
-  embedded). This still works for interception: a service worker's
-  fetch-event handler intercepts every outgoing request from pages it
-  controls regardless of the request's *target* origin, so the
-  already-absolute `http://localhost:500N/api/...` fetch calls are
-  still caught and mocked correctly once the worker is registered.
-  The consequence: **every origin that may host a page composing
-  MSW-backed remotes needs its own copy of the generic
-  `mockServiceWorker.js` runtime shim** — so `shell/public/` carries
-  one too, alongside `products/public/` and `cart/public/`. This file
-  is handler-agnostic boilerplate (identical bytes regardless of which
-  app generated it), not a leak of products/cart's mock internals into
-  shell.
-- Standard MSW browser `mockServiceWorker.js` is generated via
-  `pnpm dlx msw init public --save` in `products`, `cart`, **and
-  `shell`**.
+- `api/src/data.ts`: hardcoded array of 6 `Product` records (id, name,
+  price, emoji as a stand-in for an image) — the same data the earlier
+  MSW handlers returned.
+- `api/src/index.ts`: Express app, `GET /api/products` returns that
+  array; `POST /api/checkout` simulates a ~500ms delay then returns
+  `{ orderId: string, status: 'confirmed' }`. On success the Cart app
+  calls `useCartStore.getState().clear()`.
+- CORS is enabled for `localhost:5000`–`5003` (every other app's dev
+  origin) so both standalone and shell-composed `products`/`cart` can
+  call it without a proxy.
+- `products`/`cart` fetch it with the same absolute URL
+  (`http://localhost:5004/api/...`) whether running standalone or
+  composed inside the shell — one shared origin, not one-per-app.
+- `api` is not part of the Module Federation graph. It's a plain
+  Express server with its own `package.json` and `tsx watch` dev
+  script (port 5004), started alongside the four federated apps by the
+  root `pnpm dev` script.
+
+## Post-launch refactor: MSW → real `api` app
+
+The original implementation (Tasks 1-9 below) used MSW (Mock Service
+Worker) with a consolidated single `setupWorker()` instance in the
+shell — a design that required real-browser debugging across three
+iterations to get right (see the Errors/fixes trail in the plan and
+ledger). A later refactor replaced MSW entirely with the standalone
+`api` app described above: `products/src/mocks/`, `cart/src/mocks/`,
+and `shell/src/mocks/bootstrap.ts` were deleted; the `msw` dependency
+was removed from `products`, `cart`, and `shell`; the generated
+`mockServiceWorker.js` files were removed from all three apps'
+`public/` directories; and both `ProductsApp.tsx`'s and
+`CartApp.tsx`'s fetch calls were repointed from their own origin
+(`5001`/`5002`) to the shared `api` origin (`5004`). This removed an
+entire category of complexity (service-worker cross-origin
+registration, multi-worker-instance races) at the cost of needing a
+real (if minimal) server process running during development — judged
+a worthwhile trade for a reference project, since it also makes the
+example's network layer look more like a real deployment.
 
 ## Folder structure
 
@@ -162,15 +152,18 @@ react-module-federation/
   package.json                 # root convenience script only, not a workspace
   README.md                    # architecture explanation + how to run
   docs/superpowers/specs/...   # this file
+  api/
+    src/{index.ts, data.ts, types.ts}
+    package.json, tsconfig.json   # plain Express server, not federated
   shared-state/
     src/{main.tsx, App.tsx, store.ts, types.ts}
     index.html, vite.config.ts, package.json, tsconfig.json
   products/
-    src/{main.tsx, App.tsx, ProductsApp.tsx, mocks/{handlers.ts,browser.ts}}
+    src/{main.tsx, App.tsx, ProductsApp.tsx}
     src/remotes.d.ts           # ambient types for the sharedState remote
     index.html, vite.config.ts, package.json, tsconfig.json
   cart/
-    src/{main.tsx, App.tsx, CartApp.tsx, mocks/{handlers.ts,browser.ts}}
+    src/{main.tsx, App.tsx, CartApp.tsx}
     src/remotes.d.ts
     index.html, vite.config.ts, package.json, tsconfig.json
   shell/
