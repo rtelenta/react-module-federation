@@ -6,12 +6,17 @@ import './ProductsApp.css'
 export default function ProductsApp() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const addItem = useCartStore((state) => state.addItem)
 
   useEffect(() => {
     fetch('http://localhost:5001/api/products')
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error(`Failed to load products (status ${res.status})`)
+        return res.json()
+      })
       .then((data: Product[]) => setProducts(data))
+      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load products.'))
       .finally(() => setLoading(false))
   }, [])
 
@@ -20,6 +25,7 @@ export default function ProductsApp() {
   return (
     <div className="products-app">
       <h2>Products</h2>
+      {error && <p role="alert">{error}</p>}
       <div className="products-grid">
         {products.map((product) => (
           <div key={product.id} className="product-card">

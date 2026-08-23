@@ -64,9 +64,13 @@ Import graph is acyclic: `shell → {products, cart, sharedState}`,
   events or polling.
 - Routing: `react-router` lives only in `shell`. `products` mounts at
   `/`, `cart` mounts at `/cart`.
-- Mocked APIs: MSW (Mock Service Worker), one independent worker setup
-  per app that needs it (`products`, `cart`) — not shared, since each
-  app would talk to its own backend in a real deployment.
+- Mocked APIs: MSW (Mock Service Worker). Each app's fetch calls still
+  target its own owning origin, matching how it would talk to its own
+  backend in a real deployment, but the *worker instance* is singular
+  per document: standalone each app starts its own, while composed
+  under the shell `shell/src/mocks/bootstrap.ts` is the single place
+  that aggregates every remote's handlers into one `setupWorker()`
+  call (see "Mocked APIs (MSW)" below for why).
 - Dev orchestration: a root `package.json` (not a workspace) with a
   `pnpm dev` script using `concurrently` to start all 4 apps' dev
   servers together. Root `package.json` has no `dependencies` shared
@@ -103,15 +107,24 @@ than duplicating a row.
 - `cart/src/mocks/handlers.ts`: `POST /api/checkout` → simulated
   ~500ms delay, returns `{ orderId: string, status: 'confirmed' }`.
   On success the Cart app calls `useCartStore.getState().clear()`.
-- **Worker startup lives in the exposed component, not `main.tsx`.**
-  When `products`/`cart` run standalone, their `main.tsx` is what
-  executes. But when the shell mounts `ProductsApp`/`CartApp` as a
-  federated remote, only the *shell's* `main.tsx` runs — a worker
-  bootstrapped in `products/main.tsx` would never start. So each
-  exposed component (`ProductsApp.tsx`, `CartApp.tsx`) lazily
-  self-starts its own MSW worker on first use via an
-  `ensureMockingStarted()` helper in `mocks/browser.ts`, gated by
-  `import.meta.env.DEV`.
+- **Worker startup is consolidated in the shell, not per-app, when
+  composed.** When `products`/`cart` run standalone, their own
+  `main.tsx` calls an `ensureMockingStarted()` helper (in
+  `mocks/browser.ts`) that starts a single-instance MSW worker built
+  from that app's own handlers, gated by `import.meta.env.DEV`. But
+  when the shell mounts `ProductsApp`/`CartApp` as federated remotes,
+  only the *shell's* `main.tsx` runs — a worker bootstrapped in
+  `products/main.tsx` never starts, and `products`/`cart` don't try:
+  in the composed case they start no worker at all, and only expose
+  their raw `handlers` array via federation (`./mockHandlers`).
+  `shell/src/mocks/bootstrap.ts` is the single place that imports
+  every remote's handlers, registers them all on one `setupWorker()`
+  call, and is awaited in `shell/src/main.tsx` before `<App/>` renders.
+  This consolidation exists because multiple independent MSW worker
+  instances registered in the same document race each other per
+  request — a non-matching instance's fast passthrough can beat the
+  matching instance's async mocked response — so one worker per
+  document was required for correctness, not just tidiness.
 - **Cross-origin scoping — corrected after real-browser testing
   (Task 6):** the fetch calls use **absolute URLs back to the owning
   app's own origin** (`http://localhost:5001/api/products`, etc.) —

@@ -1,10 +1,11 @@
 # Module Federation Microfrontends Example
 
 A frontend-only example of microfrontends built with **Vite + React +
-TypeScript + Module Federation**. Three independently-runnable
+TypeScript + Module Federation**. Two independently-runnable
 microfrontends (`products`, `cart`) composed at runtime by a `shell`
-host, sharing live state via a federated Zustand store (`shared-state`).
-APIs are mocked with MSW — there is no backend.
+host, sharing live state via a federated Zustand store (`shared-state`,
+itself a third independently-runnable app, though it has no UI of its
+own). APIs are mocked with MSW — there is no backend.
 
 This project intentionally is **not a monorepo**. Each app below has
 its own `package.json`, its own `node_modules`, and its own dev
@@ -23,7 +24,14 @@ a local convenience to start all four dev servers together.
 
 ## Running it
 
-From the repo root:
+Each app needs its own dependencies installed once (this is not a
+workspace, so no root-level install hoists them):
+
+```bash
+for d in shared-state products cart shell; do (cd "$d" && pnpm install); done
+```
+
+Then, from the repo root:
 
 ```bash
 pnpm install   # root-level, only installs `concurrently`
@@ -65,8 +73,23 @@ That absolute targeting is what mirrors how each microfrontend would
 call its own real backend in production; only the network layer is
 faked.
 
-The MSW *worker script* itself, however, always registers relative to
-whichever document is currently hosting the code — browsers reject a
+The MSW *worker instance*, however, is singular per document rather
+than one-per-app. When `products`/`cart` run standalone, each owns its
+own single worker (started from its own `main.tsx`). But when they're
+composed inside the shell, `products`/`cart` no longer start a worker
+themselves at all — they only expose their raw `handlers` array via
+federation (`./mockHandlers`), and `shell/src/mocks/bootstrap.ts` is
+the one place that imports every remote's handlers, registers them all
+on a single `setupWorker()` call, and awaits it before `shell/src/main.tsx`
+renders `<App/>`. This consolidation is necessary, not just tidier:
+multiple independent MSW worker instances registered in the same
+document race each other on every request, and a non-matching
+instance's fast passthrough can beat the matching instance's async
+mocked response — so running one worker per remote inside the shell's
+single document produced flaky, non-deterministic mocking.
+
+The MSW *worker script* itself always registers relative to whichever
+document is currently hosting the code — browsers reject a
 service-worker registration whose script URL origin differs from the
 registering document's origin. When `products`/`cart` run standalone
 that's their own origin (`localhost:5001` / `localhost:5002`), but

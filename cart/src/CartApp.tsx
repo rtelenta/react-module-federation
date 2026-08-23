@@ -20,7 +20,7 @@ export default function CartApp() {
       if (!res.ok) {
         throw new Error(`Checkout failed with status ${res.status}`)
       }
-      const data = await res.json()
+      const data = (await res.json()) as { orderId: string; status: string }
       setConfirmation(`Order ${data.orderId} confirmed!`)
       clear()
     } catch (error) {

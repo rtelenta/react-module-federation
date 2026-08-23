@@ -12,6 +12,7 @@ dist
 dist-ssr
 *.local
 .mf
+@mf-types/
 
 # Editor directories and files
 .vscode/*
