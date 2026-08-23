@@ -1,3 +1,72 @@
 # Module Federation Microfrontends Example
 
-Work in progress — full documentation added once all apps are built.
+A frontend-only example of microfrontends built with **Vite + React +
+TypeScript + Module Federation**. Three independently-runnable
+microfrontends (`products`, `cart`) composed at runtime by a `shell`
+host, sharing live state via a federated Zustand store (`shared-state`).
+APIs are mocked with MSW — there is no backend.
+
+This project intentionally is **not a monorepo**. Each app below has
+its own `package.json`, its own `node_modules`, and its own dev
+server — in a real organization each would live in its own repository
+and be deployed independently. The root `package.json` only exists as
+a local convenience to start all four dev servers together.
+
+## Apps
+
+| App | Port | Role |
+|---|---|---|
+| `shared-state` | 5003 | Exposes a Zustand cart store (`sharedState/store`) via Module Federation. No UI of its own. |
+| `products` | 5001 | Exposes `products/ProductsApp`. Fetches a mocked product list (MSW) and adds items to the shared cart store. |
+| `cart` | 5002 | Exposes `cart/CartApp`. Reads/mutates the shared cart store and calls a mocked checkout endpoint (MSW). |
+| `shell` | 5000 | Host app. Routes `/` → Products, `/cart` → Cart, and shows a persistent header with a live cart count. |
+
+## Running it
+
+From the repo root:
+
+```bash
+pnpm install   # root-level, only installs `concurrently`
+pnpm dev       # starts all four apps together via concurrently
+```
+
+Then open http://localhost:5000.
+
+Each app can also be run completely on its own — e.g.:
+
+```bash
+cd products
+pnpm install
+pnpm dev
+```
+
+Opening `http://localhost:5001` directly shows the Products
+microfrontend standalone (it still talks to `shared-state`, since that
+remote must also be running).
+
+## How state sharing works
+
+`shared-state` exposes a Zustand store as a federated module. Because
+`react`, `react-dom` are configured as federation `shared: { singleton:
+true }` dependencies across all four apps, and the store module itself
+is only ever loaded once (from `shared-state`'s own bundle) no matter
+how many apps import it, every consumer (`products`, `cart`, `shell`)
+gets the exact same running store instance. Adding an item in
+`products` re-renders `shell`'s header and `cart`'s item list
+instantly — no events, no polling, no prop drilling across the
+federation boundary.
+
+## How the mocked APIs work
+
+Each of `products` and `cart` owns its own MSW handlers and its own
+`mockServiceWorker.js`, pinned to its own origin (`localhost:5001` /
+`localhost:5002`) — even when their component is running embedded
+inside the shell page (`localhost:5000`). This mirrors how each
+microfrontend would call its own real backend in production; only the
+network layer is faked.
+
+## What's deliberately out of scope
+
+No SSR/SSG, no automated test suite, no CI/CD, no auth, no shared
+design system between apps — kept minimal on purpose for a reference
+example.
