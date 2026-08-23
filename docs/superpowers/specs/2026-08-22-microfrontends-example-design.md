@@ -41,7 +41,7 @@ servers together — it does not hoist or share dependencies.
 
 | App | Port | Role | Exposes | Consumes (remotes) |
 |---|---|---|---|---|
-| `api` | 5004 | Standalone HTTP server (not federated) | `GET /api/products`, `POST /api/checkout` | — |
+| `api` | 4004 | Standalone HTTP server (not federated) | `GET /api/products`, `POST /api/checkout` | — |
 | `shared-state` | 5003 | Remote | `./store`, `./types` | — |
 | `products` | 5001 | Remote | `./ProductsApp` | `sharedState`; calls `api` over HTTP |
 | `cart` | 5002 | Remote | `./CartApp` | `sharedState`; calls `api` over HTTP |
@@ -69,7 +69,7 @@ Import graph is acyclic: `shell → {products, cart, sharedState}`,
   events or polling.
 - Routing: `react-router` lives only in `shell`. `products` mounts at
   `/`, `cart` mounts at `/cart`.
-- API: a standalone Express server (`api`, port 5004, TypeScript, own
+- API: a standalone Express server (`api`, port 4004, TypeScript, own
   `package.json`/dev server via `tsx watch`) providing real HTTP
   endpoints — `GET /api/products`, `POST /api/checkout` — with CORS
   enabled for every other app's origin. `products` and `cart` call it
@@ -118,11 +118,11 @@ than duplicating a row.
   origin) so both standalone and shell-composed `products`/`cart` can
   call it without a proxy.
 - `products`/`cart` fetch it with the same absolute URL
-  (`http://localhost:5004/api/...`) whether running standalone or
+  (`http://localhost:4004/api/...`) whether running standalone or
   composed inside the shell — one shared origin, not one-per-app.
 - `api` is not part of the Module Federation graph. It's a plain
   Express server with its own `package.json` and `tsx watch` dev
-  script (port 5004), started alongside the four federated apps by the
+  script (port 4004), started alongside the four federated apps by the
   root `pnpm dev` script.
 
 ## Post-launch refactor: MSW → real `api` app
@@ -138,7 +138,7 @@ was removed from `products`, `cart`, and `shell`; the generated
 `mockServiceWorker.js` files were removed from all three apps'
 `public/` directories; and both `ProductsApp.tsx`'s and
 `CartApp.tsx`'s fetch calls were repointed from their own origin
-(`5001`/`5002`) to the shared `api` origin (`5004`). This removed an
+(`5001`/`5002`) to the shared `api` origin (`4004`). This removed an
 entire category of complexity (service-worker cross-origin
 registration, multi-worker-instance races) at the cost of needing a
 real (if minimal) server process running during development — judged

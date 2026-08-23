@@ -16,7 +16,7 @@ export default function CartApp() {
     setCheckingOut(true)
     setCheckoutError(null)
     try {
-      const res = await fetch('http://localhost:5004/api/checkout', { method: 'POST' })
+      const res = await fetch('http://localhost:4004/api/checkout', { method: 'POST' })
       if (!res.ok) {
         throw new Error(`Checkout failed with status ${res.status}`)
       }

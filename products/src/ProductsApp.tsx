@@ -10,7 +10,7 @@ export default function ProductsApp() {
   const addItem = useCartStore((state) => state.addItem)
 
   useEffect(() => {
-    fetch('http://localhost:5004/api/products')
+    fetch('http://localhost:4004/api/products')
       .then((res) => {
         if (!res.ok) throw new Error(`Failed to load products (status ${res.status})`)
         return res.json()

@@ -20,7 +20,7 @@ a local convenience to start all five dev servers together.
 
 | App | Port | Role |
 |---|---|---|
-| `api` | 5004 | Standalone Express server. `GET /api/products`, `POST /api/checkout`. Backs both `products` and `cart`. |
+| `api` | 4004 | Standalone Express server. `GET /api/products`, `POST /api/checkout`. Backs both `products` and `cart`. |
 | `shared-state` | 5003 | Exposes a Zustand cart store (`sharedState/store`) via Module Federation. No UI of its own. |
 | `products` | 5001 | Exposes `products/ProductsApp`. Fetches the product list from `api` and adds items to the shared cart store. |
 | `cart` | 5002 | Exposes `cart/CartApp`. Reads/mutates the shared cart store and calls `api`'s checkout endpoint. |
@@ -65,7 +65,7 @@ federation boundary.
 
 ## How the API works
 
-`api` is a small standalone Express server (port 5004) — not mocked,
+`api` is a small standalone Express server (port 4004) — not mocked,
 not a service worker, just a real HTTP server both `products` and
 `cart` call directly:
 
@@ -74,7 +74,7 @@ not a service worker, just a real HTTP server both `products` and
   `{ orderId, status: 'confirmed' }`
 
 Both `products/src/ProductsApp.tsx` and `cart/src/CartApp.tsx` fetch
-absolute URLs (`http://localhost:5004/...`) regardless of whether
+absolute URLs (`http://localhost:4004/...`) regardless of whether
 they're running standalone or composed inside the shell, since `api`
 is one shared origin rather than one-per-app. `api` enables CORS for
 `localhost:5000`–`5003` so requests succeed from every app's origin,
