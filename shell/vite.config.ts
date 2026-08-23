@@ -26,6 +26,27 @@ export default defineConfig({
           entry: 'http://localhost:5003/remoteEntry.js',
         },
       },
+      dts: {
+        consumeTypes: {
+          remoteTypeUrls: {
+            products: {
+              alias: 'products',
+              zip: 'http://localhost:5001/@mf-types.zip',
+              api: 'http://localhost:5001/@mf-types.d.ts',
+            },
+            cart: {
+              alias: 'cart',
+              zip: 'http://localhost:5002/@mf-types.zip',
+              api: 'http://localhost:5002/@mf-types.d.ts',
+            },
+            sharedState: {
+              alias: 'sharedState',
+              zip: 'http://localhost:5003/@mf-types.zip',
+              api: 'http://localhost:5003/@mf-types.d.ts',
+            },
+          },
+        },
+      },
       shared: {
         react: { singleton: true },
         'react-dom': { singleton: true },

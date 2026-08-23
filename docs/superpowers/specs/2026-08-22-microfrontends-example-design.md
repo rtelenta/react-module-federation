@@ -167,6 +167,35 @@ checkout confirmation replaced raw `Order <uuid> confirmed!` text with a
 `Card` showing a check-circle icon, an "Order confirmed!" headline, an
 item-count/total summary, and the order ID as a small muted detail.
 
+## Post-launch refactor 3: dts-generated federation types
+
+Replaced most of the hand-written `remotes.d.ts` ambient declarations with
+`@module-federation/vite`'s built-in `dts` feature: `shared-state` sets
+`dts.generateTypes` in its `federation()` config; `shell`, `products`, and
+`cart` set `dts.consumeTypes` (pinning `remoteTypeUrls` to each remote's own
+dev-server port explicitly, rather than relying on the plugin's default
+URL-discovery, which raced against the remote's type build on cold start).
+Each consuming app also needed a `paths: { "*": ["./@mf-types/*"] }` entry
+added to its `tsconfig.app.json` (the dts plugin does not write this itself)
+and `zustand` added as a devDependency purely for type resolution, since the
+generated `.d.ts` for `sharedState/store` now references zustand's real
+types (`UseBoundStore<StoreApi<CartState>>`) instead of the old hand-rolled
+approximation. `@mf-types/` is git-ignored in every app.
+
+This fully replaced the hand-written declarations for `sharedState/store`
+and `sharedState/types` — the part of the old `remotes.d.ts` most likely to
+drift from the real store shape. It did **not** work for `products/ProductsApp`
+and `cart/CartApp`: in this project's dev environment, `products` and `cart`
+are each both a dts producer (they `expose`) and a dts consumer (they
+consume `sharedState`), and the dts-plugin serves a combined producer/consumer
+app's type archive only via an internal dev-time broker server bound to an
+auto-detected network interface — which resolved to an unreachable address
+here, so `shell` could never fetch their types. `shell/src/remotes.d.ts`
+still hand-declares just those two component modules (trivial
+`ComponentType` stubs, low staleness risk) as a fallback; their own
+`generateTypes` config is left on in case a different environment's network
+setup makes the broker path reachable.
+
 ## Folder structure
 
 ```

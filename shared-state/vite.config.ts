@@ -12,6 +12,11 @@ export default defineConfig({
         './store': './src/store.ts',
         './types': './src/types.ts',
       },
+      dts: {
+        generateTypes: {
+          tsConfigPath: './tsconfig.json',
+        },
+      },
       shared: {
         react: { singleton: true },
         'react-dom': { singleton: true },

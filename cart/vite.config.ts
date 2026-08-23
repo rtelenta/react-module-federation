@@ -20,6 +20,20 @@ export default defineConfig({
           entry: 'http://localhost:5003/remoteEntry.js',
         },
       },
+      dts: {
+        generateTypes: {
+          tsConfigPath: './tsconfig.json',
+        },
+        consumeTypes: {
+          remoteTypeUrls: {
+            sharedState: {
+              alias: 'sharedState',
+              zip: 'http://localhost:5003/@mf-types.zip',
+              api: 'http://localhost:5003/@mf-types.d.ts',
+            },
+          },
+        },
+      },
       shared: {
         react: { singleton: true },
         'react-dom': { singleton: true },
