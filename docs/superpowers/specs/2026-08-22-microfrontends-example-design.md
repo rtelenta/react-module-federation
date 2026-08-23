@@ -145,6 +145,28 @@ real (if minimal) server process running during development — judged
 a worthwhile trade for a reference project, since it also makes the
 example's network layer look more like a real deployment.
 
+## Post-launch refactor 2: HeroUI restyle
+
+A second post-launch refactor replaced the original plain-CSS styling in
+`shell`, `products`, and `cart` with [HeroUI](https://heroui.com) v3 +
+Tailwind CSS v4 (dark theme only) + `lucide-react` icons, added
+independently to each of the three apps (no shared package, consistent
+with the non-monorepo constraint — Tailwind's theme tokens ship inside
+`@heroui/styles` itself, so the look stays visually identical across
+apps without a literal shared config file). Each app's old
+`*.css`/`App.css` file was deleted in favor of Tailwind utility classes;
+`index.css` now just does `@import "tailwindcss"; @import
+"@heroui/styles";`. `products`/`cart` import that CSS from inside their
+federation-exposed component (not only `main.tsx`), so the compiled
+styles are also injected when `shell` lazy-loads them as remotes.
+
+Notable additions: the shell header's cart icon opens a `Popover`
+cart-preview dropdown (items, total, "Go to cart"); `Spinner` covers both
+the products-loading and remote-federated-module-loading states; and the
+checkout confirmation replaced raw `Order <uuid> confirmed!` text with a
+`Card` showing a check-circle icon, an "Order confirmed!" headline, an
+item-count/total summary, and the order ID as a small muted detail.
+
 ## Folder structure
 
 ```

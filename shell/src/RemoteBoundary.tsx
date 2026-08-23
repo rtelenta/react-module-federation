@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react'
+import { Alert } from '@heroui/react'
 
 type Props = { name: string; children: ReactNode }
 type State = { hasError: boolean }
@@ -17,9 +18,13 @@ export default class RemoteBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <p role="alert">
-          Couldn't load the {this.props.name} microfrontend. Is it running?
-        </p>
+        <Alert status="danger" className="my-4">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>Couldn't load the {this.props.name} microfrontend</Alert.Title>
+            <Alert.Description>Is it running?</Alert.Description>
+          </Alert.Content>
+        </Alert>
       )
     }
     return this.props.children

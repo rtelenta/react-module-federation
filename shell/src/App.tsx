@@ -1,44 +1,50 @@
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Suspense, lazy } from 'react'
+import { Spinner } from '@heroui/react'
 import Header from './Header'
 import RemoteBoundary from './RemoteBoundary'
-import './App.css'
 
 const ProductsApp = lazy(() => import('products/ProductsApp'))
 const CartApp = lazy(() => import('cart/CartApp'))
 
+function RemoteLoading() {
+  return (
+    <div className="flex justify-center py-16">
+      <Spinner size="lg" />
+    </div>
+  )
+}
+
 export default function App() {
   return (
     <BrowserRouter>
-      <Header />
-      <nav className="shell-nav">
-        <Link to="/">Products</Link>
-        <Link to="/cart">Cart</Link>
-      </nav>
-      <main>
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <RemoteBoundary name="Products">
-                <Suspense fallback={<p>Loading products…</p>}>
-                  <ProductsApp />
-                </Suspense>
-              </RemoteBoundary>
-            }
-          />
-          <Route
-            path="/cart"
-            element={
-              <RemoteBoundary name="Cart">
-                <Suspense fallback={<p>Loading cart…</p>}>
-                  <CartApp />
-                </Suspense>
-              </RemoteBoundary>
-            }
-          />
-        </Routes>
-      </main>
+      <div className="min-h-screen bg-background text-foreground">
+        <Header />
+        <main className="mx-auto max-w-5xl px-6 py-8">
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <RemoteBoundary name="Products">
+                  <Suspense fallback={<RemoteLoading />}>
+                    <ProductsApp />
+                  </Suspense>
+                </RemoteBoundary>
+              }
+            />
+            <Route
+              path="/cart"
+              element={
+                <RemoteBoundary name="Cart">
+                  <Suspense fallback={<RemoteLoading />}>
+                    <CartApp />
+                  </Suspense>
+                </RemoteBoundary>
+              }
+            />
+          </Routes>
+        </main>
+      </div>
     </BrowserRouter>
   )
 }

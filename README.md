@@ -63,6 +63,29 @@ gets the exact same running store instance. Adding an item in
 instantly — no events, no polling, no prop drilling across the
 federation boundary.
 
+## UI
+
+`shell`, `products`, and `cart` each independently install
+[HeroUI](https://heroui.com) (v3) + Tailwind CSS v4 + `lucide-react` for
+icons — dark theme only, enabled via `class="dark"` on each app's
+`index.html`. Tailwind's content scanning is per-app (no monorepo, so no
+shared config), but the theme is visually identical since HeroUI ships
+its own design tokens. `products`/`cart` import their compiled CSS from
+inside their exposed component (`ProductsApp.tsx`/`CartApp.tsx`, not just
+`main.tsx`) so the styles load correctly when federated into `shell`, not
+only when run standalone.
+
+- **Header cart popup**: the shell header's cart icon (with a live count
+  badge) opens a `Popover` showing cart contents, total, and a "Go to
+  cart" button — no route change needed to check the cart.
+- **Loaders**: `Spinner` shows while `products` fetches from the API and
+  while a remote federated module is still loading (`RemoteBoundary`'s
+  `Suspense` fallback).
+- **Checkout confirmation**: instead of raw `Order <uuid> confirmed!`
+  text, a success `Card` shows a check-circle icon, an "Order confirmed!"
+  headline, an order summary (item count + total), and the order ID as a
+  small muted detail below — with a "Continue shopping" button.
+
 ## How the API works
 
 `api` is a small standalone Express server (port 4004) — not mocked,
