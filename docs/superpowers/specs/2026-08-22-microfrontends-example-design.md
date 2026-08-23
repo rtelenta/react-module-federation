@@ -48,9 +48,14 @@ Import graph is acyclic: `shell → {products, cart, sharedState}`,
 ## Tech stack
 
 - Vite + React + TypeScript in every app.
-- Module Federation via `@module-federation/vite` (chosen over
-  `@originjs/vite-plugin-federation` for better native `vite dev` / HMR
-  support — this needs validating during implementation; see Risks).
+- Module Federation via `@module-federation/vite`'s `federation()` Vite
+  plugin (chosen over `@originjs/vite-plugin-federation` for native
+  `vite dev` support — confirmed via the project's own docs, which
+  state `vite dev` is supported directly, no build+preview workaround
+  needed). Each remote sets `build.target: 'esnext'` and
+  `server: { origin, cors: true }` so emitted chunk URLs and
+  cross-origin fetches resolve correctly when consumed from another
+  app's origin.
 - State sharing: Zustand store (`useCartStore`) defined in
   `shared-state` and exposed as a federated module. `react`,
   `react-dom`, and `zustand` are configured as **singletons** in every
@@ -98,9 +103,25 @@ than duplicating a row.
 - `cart/src/mocks/handlers.ts`: `POST /api/checkout` → simulated
   ~500ms delay, returns `{ orderId: string, status: 'confirmed' }`.
   On success the Cart app calls `useCartStore.getState().clear()`.
-- Each worker starts in `main.tsx` gated by `import.meta.env.DEV`,
-  using `msw/browser`'s `setupWorker`. Standard MSW browser
-  `mockServiceWorker.js` is generated per app via `npx msw init`.
+- **Worker startup lives in the exposed component, not `main.tsx`.**
+  When `products`/`cart` run standalone, their `main.tsx` is what
+  executes. But when the shell mounts `ProductsApp`/`CartApp` as a
+  federated remote, only the *shell's* `main.tsx` runs — a worker
+  bootstrapped in `products/main.tsx` would never start. So each
+  exposed component (`ProductsApp.tsx`, `CartApp.tsx`) lazily
+  self-starts its own MSW worker on first use via an
+  `ensureMockingStarted()` helper in `mocks/browser.ts`, gated by
+  `import.meta.env.DEV`.
+- **Cross-origin scoping:** because a remote's code can execute on a
+  page served from a different origin (e.g. `ProductsApp` code running
+  on `localhost:5000` when mounted in the shell), both the fetch calls
+  and the MSW service-worker registration use **absolute URLs back to
+  the owning app's own origin** (`http://localhost:5001/api/products`,
+  `http://localhost:5001/mockServiceWorker.js`, etc.) rather than
+  relative paths — each mocked "backend" is pinned to the app that
+  owns it, matching how it would work with a real backend per service.
+- Standard MSW browser `mockServiceWorker.js` is generated per app via
+  `pnpm dlx msw init public --save`.
 
 ## Folder structure
 
@@ -152,8 +173,12 @@ shared types-publishing pipeline.
 
 ## Risks / things to validate during implementation
 
-- `@module-federation/vite` dev-server behavior is less battle-tested
-  than `@originjs/vite-plugin-federation`. If HMR/dev-server federation
-  proves unreliable during implementation, fall back to
-  `vite build --watch` + `vite preview` per app (documented in the
-  original design discussion) and note the change in the README.
+- `@module-federation/vite` is newer/less battle-tested than
+  `@originjs/vite-plugin-federation`. If `vite dev` federation proves
+  unreliable while building a given app, fall back to
+  `vite build --watch` + `vite preview` for that app only and note the
+  change in the README.
+- Vite-scaffolding tools (`create-vite`) may initialize a nested `.git`
+  folder inside each app directory. Each scaffolding task must remove
+  any nested `.git` immediately after scaffolding so the whole project
+  stays a single root-level git repo.
